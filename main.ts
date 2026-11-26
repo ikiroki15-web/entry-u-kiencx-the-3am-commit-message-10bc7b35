@@ -43,7 +43,11 @@ const MAX_CHARS: number = 139;
  */
 function loadMessage(path: string): string {
   const raw: string = readFileSync(path, "utf8");
-  const withoutTerminator: string = raw.replace(/\r\n$/, "").replace(/\n$/, "");
+  // A UTF-8 byte-order mark is an encoding artifact, not message text.
+  const withoutBom: string = raw.replace(/^\uFEFF/, "");
+  const withoutTerminator: string = withoutBom
+    .replace(/\r\n$/, "")
+    .replace(/\n$/, "");
   if (/[\r\n]/.test(withoutTerminator)) {
     throw new Error(
       `message.txt must hold a single line, but it contains a line break`,
@@ -86,6 +90,18 @@ function emit(line: string, outputPath: string): void {
 // ---------------------------------------------------------------------------
 
 function main(): void {
+  const args: string[] = process.argv.slice(2);
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(
+      [
+        "Usage: node main.ts [--help]",
+        "",
+        "Reads the one-line commit message from message.txt and writes",
+        "it verbatim to /output/entry.txt.",
+      ].join("\n"),
+    );
+    return;
+  }
   const line: string = loadMessage(MESSAGE_FILE);
   validateMessage(line);
   emit(line, OUTPUT_FILE);
